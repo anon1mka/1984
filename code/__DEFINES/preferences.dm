@@ -92,7 +92,7 @@
 
 #define TOGGLES_3_TOTAL 255 // If you add or remove a preference toggle above, make sure you update this define with the total value of the toggles combined.
 
-#define TOGGLES_3_DEFAULT (PREFTOGGLE_3_RUNECHAT_LOOC)
+#define TOGGLES_3_DEFAULT (PREFTOGGLE_3_RUNECHAT_LOOC|PREFTOGGLE_3_PARTICLE_WEATHER)
 
 #if TOGGLES_3_TOTAL > 16777215
 #error toggles_3 bitflag over 16777215. Please make an issue report and postpone the feature you are working on.
