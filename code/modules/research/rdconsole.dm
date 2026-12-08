@@ -154,8 +154,8 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 			return_name = "Пластитановое стекло"
 		else
 			var/datum/reagent/our_reagent = GLOB.chemical_reagents_list[return_name]
-			if(our_reagent && initial(our_reagent.id) == return_name)
-				return_name = initial(our_reagent.name)
+			if(our_reagent)
+				return_name = our_reagent.name
 	return capitalize(return_name)
 
 /obj/machinery/computer/rdconsole/get_ru_names()
@@ -277,14 +277,16 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 
 	return ..()
 
-/obj/machinery/computer/rdconsole/emag_act(mob/user)
-	if(!emagged)
-		add_attack_logs(user, src, "emagged")
-		playsound(src.loc, 'sound/effects/sparks4.ogg', 75, TRUE)
-		req_access = list()
-		emagged = TRUE
-		if(user)
-			balloon_alert_to_viewers("искрит и жужжит!", "протоколы безопасности взломаны")
+/obj/machinery/computer/rdconsole/emag_act(mob/user, obj/item/card/emag/emag_card)
+	. = ..()
+	if(obj_flags & EMAGGED)
+		return FALSE
+	obj_flags |= EMAGGED
+	playsound(loc, 'sound/effects/sparks4.ogg', 75, TRUE)
+	req_access = list()
+	if(user)
+		balloon_alert_to_viewers("искрит и жужжит!", "протоколы безопасности взломаны")
+	return TRUE
 
 /obj/machinery/computer/rdconsole/proc/valid_nav(next_menu, next_submenu)
 	switch(next_menu)
@@ -600,7 +602,10 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 
 	for(var/print_index in 1 to amount)
 		var/obj/new_item = new being_built.build_path(!user ? src : machine.loc)
+		if(QDELETED(new_item))
+			continue
 
+		new_item.scatter_atom()
 		if(istype(new_item, /obj/item/storage/backpack/holding) && user)
 			new_item.investigate_log("built by [key_name_log(user)]", INVESTIGATE_ENGINE)
 
@@ -623,7 +628,8 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 				PREPOSITIONAL = "защищённом кейсе ([real_item_ru_name])"
 			)
 			lockbox.origin_tech = real_item.origin_tech
-			lockbox.req_access = being_built.access_requirement
+			var/list/design_access = being_built.access_requirement
+			lockbox.req_access = design_access?.Copy()
 			lockbox.w_class = real_item.w_class > lockbox.w_class ? real_item.w_class : lockbox.w_class
 			var/list/lockbox_access
 			for(var/access_id in lockbox.req_access)

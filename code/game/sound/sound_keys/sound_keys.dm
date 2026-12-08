@@ -815,3 +815,34 @@
 		'sound/ambience/weather/rain/thunder/sfx_thunder_low_6.ogg',
 		'sound/ambience/weather/rain/thunder/sfx_thunder_low_7.ogg',
 	)
+
+/datum/sound_effect/flamethrower
+	key = SFX_FLAMETHROWER
+	file_paths = list(
+		'sound/weapons/gun_flamethrower1.ogg',
+		'sound/weapons/gun_flamethrower2.ogg',
+		'sound/weapons/gun_flamethrower3.ogg',
+	)
+
+/datum/sound_effect/visor_down
+	key = SFX_VISOR_DOWN
+	file_paths = list(
+		'sound/items/handling/helmet/visor_down1.ogg',
+		'sound/items/handling/helmet/visor_down2.ogg',
+		'sound/items/handling/helmet/visor_down3.ogg',
+	)
+
+/datum/sound_effect/visor_up
+	key = SFX_VISOR_UP
+	file_paths = list(
+		'sound/items/handling/helmet/visor_up1.ogg',
+		'sound/items/handling/helmet/visor_up2.ogg',
+	)
+	
+/datum/sound_effect/bullet_miss_alt
+	key = SFX_BULLET_MISS_ALT
+	file_paths = list(
+		'sound/weapons/bulletflyby.ogg',
+		'sound/weapons/bulletflyby2.ogg',
+		'sound/weapons/bulletflyby3.ogg',
+	)

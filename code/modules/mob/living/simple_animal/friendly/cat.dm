@@ -166,7 +166,7 @@ GAME_VERB(/mob/living/simple_animal/pet/cat, sit, "Сесть", VERB_CATEGORY_IC
 				custom_emote(EMOTE_VISIBLE, pick("вылизыва%(ет,ют)% шерсть.", "подёргива%(ет,ют)% усами.", "отряхива%(ет,ют)% шерсть."))
 
 	//MICE!
-	if(eats_mice && isturf(loc) && !incapacitated())
+	if(eats_mice && isturf(loc) && !incapacitated)
 		for(var/mob/living/simple_animal/mouse/mouse in view(1, src))
 			if(!mouse.stat && Adjacent(mouse))
 				custom_emote(EMOTE_VISIBLE, "броса%(ет,ют)%ся на мышь!")
@@ -230,7 +230,7 @@ GAME_VERB(/mob/living/simple_animal/pet/cat, sit, "Сесть", VERB_CATEGORY_IC
 	faction = list("syndicate")
 	gold_core_spawnable = NO_SPAWN
 	eats_mice = 0
-	atmos_requirements = list("min_oxy" = 0, "max_oxy" = 0, "min_tox" = 0, "max_tox" = 0, "min_co2" = 0, "max_co2" = 0, "min_n2" = 0, "max_n2" = 0)
+	atmos_requirements = null
 	melee_damage_lower = 5
 	melee_damage_upper = 15
 

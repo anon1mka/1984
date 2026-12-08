@@ -7,6 +7,11 @@
 	sound_environment = SOUND_ENVIRONMENT_CITY
 	ambience_index = AMBIENCE_PLANETOID
 	ambient_buzz = null
+	always_unpowered = TRUE
+	poweralm = FALSE
+	power_environ = FALSE
+	power_equip = FALSE
+	power_light = FALSE
 
 // MARK: Lazarus - station interiors, no rain
 /area/planetoid/lazarus
@@ -14,6 +19,11 @@
 	holomap_should_draw = TRUE
 	sound_environment = SOUND_AREA_STANDARD_STATION
 	outdoors = FALSE
+	always_unpowered = FALSE
+	poweralm = TRUE
+	power_environ = TRUE
+	power_equip = TRUE
+	power_light = TRUE
 
 /area/planetoid/lazarus/abandoned_building
 	holomap_should_draw = FALSE
@@ -1348,6 +1358,7 @@
 /area/planetoid/jungle
 	ambient_buzz = 'sound/ambience/misc/ambience_strata.ogg'
 	ambient_buzz_vol = 60
+	area_flags = BLOBS_ALLOWED | OBJECTIVE_SPAWN_ALLOWED
 
 /area/planetoid/jungle/east
 	name = "East Jungle"
@@ -1384,6 +1395,10 @@
 	name = "Spaceport"
 	holomap_should_draw = TRUE
 	holomap_color = HOLOMAP_AREACOLOR_HANGAR
+	always_unpowered = FALSE
+	power_environ = TRUE
+	power_equip = TRUE
+	power_light = TRUE
 
 /area/planetoid/spaceport/lz_addition_goals
 	name = "LZ Addition Goals"
@@ -1443,6 +1458,7 @@
 /area/planetoid/escape
 	holomap_should_draw = TRUE
 	holomap_color = HOLOMAP_AREACOLOR_HANGAR
+	always_unpowered = FALSE
 
 /area/planetoid/escape/command
 	name = "LZ Command Checkpoint"
@@ -1457,6 +1473,10 @@
 
 /area/planetoid/lakes/beach
 	name = "Beach"
+	always_unpowered = FALSE
+	power_environ = TRUE
+	power_equip = TRUE
+	power_light = TRUE
 
 /area/planetoid/lakes/central
 	name = "Central Of The River"

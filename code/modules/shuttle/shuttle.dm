@@ -567,6 +567,9 @@
 	//move or squish anything in the way ship at destination
 	mobile_port.shuttle_smash(old_turfs, new_turfs, new_dock.dir)
 
+	// Turfs around the ones that turned from space or into space: their starlight is updated once, after the loop
+	var/list/starlight_turfs = list()
+
 	// begin transition
 	for(var/i in 1 to length(old_turfs))
 		/* CHECKING */
@@ -581,11 +584,18 @@
 
 		/* TAKEOFF */
 		var/should_transit = !mobile_port.is_turf_blacklisted_for_transit(oldT)
+		// copyTurf changes the destination turf only when the types differ
+		var/turf_changed = should_transit && newT.type != oldT.type
 		if(should_transit) // Only move over stuff if the transfer actually happened
 			for(var/mob/living/mob in oldT) //check for people leaned on anything
 				if(mob.leaned_object)
 					mob.stop_leaning()
-			oldT.copyTurf(newT)
+			// The air is copied right below and the connectivity is recalculated once the contents have moved in,
+			// so the new turf neither gathers air from its neighbours nor recalculates its connectivity on change
+			oldT.copyTurf(newT, CHANGETURF_IGNORE_AIR | CHANGETURF_SKIP_ATMOS_CONNECTIVITY | CHANGETURF_DEFER_STARLIGHT)
+			if(turf_changed)
+				for(var/turf/near_turf as anything in RANGE_TURFS(1, newT))
+					starlight_turfs[near_turf] = TRUE
 
 			//copy over air
 			if(issimulatedturf(newT))
@@ -610,7 +620,9 @@
 
 		// Always do this stuff as it ensures that the destination turfs still behave properly with the rest of the shuttle transit
 		/* UPDATE ATMOS & LIGHT */
-		newT.lighting_build_overlay()
+		// ChangeTurf has given a changed turf its lighting object; a turf it left alone can still lack one
+		if(!turf_changed || !newT.lighting_object)
+			newT.lighting_build_overlay()
 		newT.recalculate_atmos_connectivity()
 
 		if(!should_transit)
@@ -624,8 +636,16 @@
 			old_shuttle_ceiling.ChangeTurf(old_shuttle_ceiling.old_turf_type)
 
 		/* RESTORE OLD TURF */
-		oldT.ChangeTurf(turf_type, keep_icon = FALSE)
+		// Connectivity is recalculated right below, also when ChangeTurf has nothing to change
+		oldT.ChangeTurf(turf_type, keep_icon = FALSE, after_flags = CHANGETURF_SKIP_ATMOS_CONNECTIVITY | CHANGETURF_DEFER_STARLIGHT)
 		oldT.recalculate_atmos_connectivity()
+		if(isspaceturf(oldT))
+			for(var/turf/near_turf as anything in RANGE_TURFS(1, oldT))
+				starlight_turfs[near_turf] = TRUE
+
+	// The listed turfs that are space now: lit next to anything that is not space, dark otherwise
+	for(var/turf/space/space_tile in starlight_turfs)
+		space_tile.update_starlight()
 
 	areaInstance.moving = transit
 	for(var/A1 in new_turfs)
@@ -986,13 +1006,18 @@
 			destination = target_destination
 			return TRUE
 
-/obj/machinery/computer/shuttle/emag_act(mob/user)
-	if(!emagged)
-		add_attack_logs(user, src, "emagged")
-		src.req_access = list()
-		emagged = 1
-		if(user)
-			to_chat(user, span_notice("You fried the consoles ID checking system."))
+/obj/machinery/computer/shuttle/emag_act(mob/user, obj/item/card/emag/emag_card)
+	. = ..()
+	return shuttle_console_emag(user, emag_card)
+
+/obj/machinery/computer/shuttle/proc/shuttle_console_emag(mob/user, obj/item/card/emag/emag_card)
+	if(obj_flags & EMAGGED)
+		return FALSE
+	req_access = list()
+	obj_flags |= EMAGGED
+	if(user)
+		to_chat(user, span_notice("You fried the consoles ID checking system."))
+	return TRUE
 
 //for restricting when the computer can be used, needed for some console subtypes.
 /obj/machinery/computer/shuttle/proc/can_call_shuttle(mob/user, action)
@@ -1021,7 +1046,7 @@
 		next_request = world.time + 60 SECONDS	//1 minute cooldown
 		to_chat(usr, span_notice("Your request has been received by Centcom."))
 		log_admin("[key_name(usr)] requested to move the transport ferry to Centcom.")
-		message_admins("<b>FERRY: <font color='#EB4E00'>[key_name_admin(usr)] (<a href='byond://?_src_=holder;secretsfun=moveferry'>Move Ferry</a>)</b> is requesting to move the transport ferry to Centcom.</font>")
+		message_admins("<b>FERRY: <font color='#EB4E00'>[key_name_admin(usr)] (<a href='byond://?_src_=holder;[HrefToken()];secretsfun=moveferry'>Move Ferry</a>)</b> is requesting to move the transport ferry to Centcom.</font>")
 		return TRUE
 
 /obj/machinery/computer/shuttle/ruins_transport_shuttle // this shuttle made for station and listening post of ussp since they have lore connection between eachother, btw the shuttle existed before the change but was deleted for some reason.
@@ -1120,13 +1145,14 @@
 
 //#undef DOCKING_PORT_HIGHLIGHT
 
-/turf/proc/copyTurf(turf/T)
+/// Turns T into a copy of this turf. after_flags are passed to T's ChangeTurf (CHANGETURF_* flags).
+/turf/proc/copyTurf(turf/T, after_flags = NONE)
 	if(T.type != type)
 		var/obj/O
 		if(length(underlays))	//we have underlays, which implies some sort of transparency, so we want to a snapshot of the previous turf as an underlay
 			O = new()
 			O.underlays += T
-		T.ChangeTurf(type, keep_icon = FALSE)
+		T.ChangeTurf(type, keep_icon = FALSE, after_flags = after_flags)
 		if(length(underlays))
 			T.underlays.Cut()
 			T.underlays += O.underlays
