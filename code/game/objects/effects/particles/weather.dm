@@ -1,15 +1,19 @@
-// Weather related particle systems, used by /datum/weather/particle to render world-space weather visuals.
+// Weather related particle systems, used by /datum/weather/particle to render weather visuals.
 
 /**
- * In-world emitter that owns a /particles/weather instance and renders it directly on its plane.
+ * Nullspace emitter that owns a /particles/weather instance. It is shared into each client's personal
+ * particle weather rendering plate through vis_contents, so it must not be located in the game world.
  */
 /obj/effect/abstract/weather_holder
 	icon = null
 	appearance_flags = TILE_BOUND | PIXEL_SCALE
 	blocks_emissive = EMISSIVE_BLOCK_NONE
 	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
-	invisibility = INVISIBILITY_OBSERVER
-	var/base_plane = RENDER_PLANE_PARTICLE_WEATHER
+	// /obj/effect/abstract hides itself with INVISIBILITY_ABSTRACT; a screen-space holder must be visible.
+	invisibility = INVISIBILITY_NONE
+
+/// Marker subtype for the single shared per-(z, plane) screen-space container.
+/obj/effect/abstract/weather_holder/z_level
 
 /**
  * Base type for weather particle visuals.

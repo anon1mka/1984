@@ -1,7 +1,7 @@
 /**
- * Subtype of /datum/weather that renders its visuals with world-space particles (rain, ash, etc) instead of
- * relying purely on tiled area overlays. Manages a particle emitter per z-level and animates its intensity
- * ("severity") across the weather stages.
+ * Subtype of /datum/weather that renders its visuals with screen-space particles (rain, ash, etc) instead of
+ * relying purely on tiled area overlays. One shared emitter is created per (z level, plane), and each client's
+ * particle weather rendering plate pulls the emitter for its current z level into vis_contents.
  */
 /datum/weather/particle
 	/// Particle type used for the primary weather visual. At least one of particle_type/emissive_type must be set.
@@ -32,8 +32,8 @@
 	var/last_stage = END_STAGE
 	/// Severity at the moment the current stage began, so wind-down can decay from wherever the storm actually got to.
 	var/stage_start_severity = 0
-	/// Per-player emitter sets we created, keyed by mob. Each entry is a list of /obj/effect/abstract/weather_holder.
-	var/list/player_emitters = list()
+	/// This weather's emitters, keyed by z level: z -> list(/obj/effect/abstract/weather_holder).
+	var/alist/weather_objects = alist()
 	/// Current wind direction sign (-1 or 1), picked once per storm.
 	var/wind_sign = 0
 
@@ -41,27 +41,52 @@
 	. = ..()
 	if(isnull(particle_type) && isnull(emissive_type))
 		CRASH("[src] ([type]) attempted to initialize without normal or emissive particle types!")
+	if(!islist(impacted_z_levels))
+		return
+
+	for(var/z_level in impacted_z_levels)
+		var/offset = GET_Z_PLANE_OFFSET(z_level) || 0
+		var/list/object_list = list()
+
+		if(particle_type)
+			var/obj/effect/abstract/weather_holder/holder = new()
+			SET_PLANE_W_SCALAR(holder, RENDER_PLANE_PARTICLE_WEATHER, offset)
+			holder.particles = new particle_type()
+			object_list += holder
+
+		if(emissive_type)
+			var/obj/effect/abstract/weather_holder/holder = new()
+			SET_PLANE_W_SCALAR(holder, RENDER_PLANE_EMISSIVE_PARTICLE_WEATHER, offset)
+			holder.particles = new emissive_type()
+			object_list += holder
+
+		if(!length(object_list))
+			continue
+
+		weather_objects[z_level] = object_list
+		SSweather.add_weather_objects(object_list, z_level)
 
 /datum/weather/particle/Destroy()
-	remove_all_emitters()
-	player_emitters = null
+	clear_weather_objects()
+	weather_objects = null
 	return ..()
 
 /datum/weather/particle/telegraph()
 	. = ..()
 	if(!.)
+		// run_weather() does not qdel a datum whose telegraph failed; holders must not leak.
+		clear_weather_objects()
 		return
 	animate_severity(0)
 
 /datum/weather/particle/end()
 	. = ..()
-	if(!.)
-		animate_severity(0)
-		remove_all_emitters()
+	animate_severity(0)
+	clear_weather_objects()
 
 /**
- * Walks severity along a deterministic curve tied to each stage's real duration, applies it to the emitters, and
- * keeps every player's emitter set following them. Called by SSweather every fire (weather frame).
+ * Walks severity along a deterministic curve tied to each stage's real duration and applies it to the emitters.
+ * Called by SSweather every fire (weather frame).
  */
 /datum/weather/particle/proc/process_particles()
 	// Stage transitions are driven by addtimer() in the base weather procs, so latch the clock here.
@@ -94,89 +119,17 @@
 
 		animate_severity(new_severity)
 
-	update_emitters()
-
-/// The turf a player is currently looking from (their eye if observing, else the mob itself).
-/datum/weather/particle/proc/get_view_turf(mob/player)
-	return get_turf(player.canon_client?.eye || player)
-
-/// Whether we should currently have emitters for this player: client attached, viewing an impacted z.
-/datum/weather/particle/proc/can_have_emitter(mob/player)
-	if(!istype(player) || !player.canon_client)
-		return FALSE
-	var/turf/view_turf = get_view_turf(player)
-	if(!view_turf || !(view_turf.z in impacted_z_levels))
-		return FALSE
-	if(!(player.client?.prefs.toggles3 & PREFTOGGLE_3_PARTICLE_WEATHER))
-		return FALSE
-	return TRUE
-
-/// Creates a player's emitter set at their feet, tuned to the current severity.
-/datum/weather/particle/proc/create_emitters(mob/player)
-	if(!(player.client?.prefs.toggles3 & PREFTOGGLE_3_PARTICLE_WEATHER))
+/// Detaches and deletes every emitter this weather owns. Idempotent.
+/datum/weather/particle/proc/clear_weather_objects()
+	if(!length(weather_objects))
 		return
-	var/turf/view_turf = get_view_turf(player)
-	if(!view_turf)
-		return
-	var/list/new_emitters = list()
-	if(particle_type)
-		new_emitters += spawn_emitter(view_turf, particle_type, RENDER_PLANE_PARTICLE_WEATHER)
-	if(emissive_type)
-		new_emitters += spawn_emitter(view_turf, emissive_type, RENDER_PLANE_EMISSIVE_PARTICLE_WEATHER)
-	if(!length(new_emitters))
-		return
-	player_emitters[player] = new_emitters
-	apply_severity_to(new_emitters)
-
-/// Spawns one in-world emitter carrying `particle_path` on `base_plane`, positioned and offset for `location`.
-/datum/weather/particle/proc/spawn_emitter(turf/location, particle_path, base_plane)
-	var/obj/effect/abstract/weather_holder/emitter = new(location)
-	emitter.base_plane = base_plane
-	SET_PLANE_W_SCALAR(emitter, base_plane, GET_Z_PLANE_OFFSET(location.z))
-	emitter.particles = new particle_path()
-	return emitter
-
-/// Moves a player's existing emitters to their current turf, refreshing plane offsets for the new z.
-/datum/weather/particle/proc/reposition_emitters(mob/player)
-	var/turf/view_turf = get_view_turf(player)
-	if(!view_turf)
-		remove_emitters(player)
-		return
-	var/new_offset = GET_Z_PLANE_OFFSET(view_turf.z)
-	for(var/obj/effect/abstract/weather_holder/emitter as anything in player_emitters[player])
-		emitter.forceMove(view_turf)
-		SET_PLANE_W_SCALAR(emitter, emitter.base_plane, new_offset)
-
-/// Spawns/moves/removes emitter sets so every eligible player has exactly one set that follows them.
-/datum/weather/particle/proc/update_emitters()
-	for(var/mob/owner in player_emitters.Copy())
-		if(!can_have_emitter(owner))
-			remove_emitters(owner)
-	for(var/mob/player in GLOB.player_list)
-		if(player_emitters[player])
-			reposition_emitters(player)
-		else if(can_have_emitter(player))
-			create_emitters(player)
-
-/// Drives a list of just-created emitters to the current severity so they start at the right intensity.
-/datum/weather/particle/proc/apply_severity_to(list/emitters)
-	var/ratio = severity / MAXIMUM_WEATHER_SEVERITY
-	for(var/obj/effect/abstract/weather_holder/emitter as anything in emitters)
-		var/particles/weather/particle_effect = emitter.particles
-		particle_effect.animate_severity(ratio, wind_sign || 1)
-
-/// Deletes and forgets a player's emitters.
-/datum/weather/particle/proc/remove_emitters(mob/player)
-	var/list/existing = player_emitters[player]
-	if(!existing)
-		return
-	QDEL_LIST(existing)
-	player_emitters -= player
-
-/// Deletes every emitter we own (weather ending / datum cleanup).
-/datum/weather/particle/proc/remove_all_emitters()
-	for(var/mob/player in player_emitters.Copy())
-		remove_emitters(player)
+	for(var/z_level in weather_objects)
+		var/list/object_list = weather_objects[z_level]
+		if(!length(object_list))
+			continue
+		SSweather.remove_weather_objects(object_list, z_level)
+		QDEL_LIST(object_list)
+	weather_objects = alist()
 
 /// Pushes the given severity onto every particle emitter we own, driving spawning rate and wind.
 /datum/weather/particle/proc/animate_severity(new_severity)
@@ -185,10 +138,11 @@
 
 	severity = new_severity
 	var/ratio = severity / MAXIMUM_WEATHER_SEVERITY
-	for(var/mob/owner in player_emitters)
-		for(var/obj/effect/abstract/weather_holder/emitter as anything in player_emitters[owner])
-			var/particles/weather/particle_effect = emitter.particles
-			particle_effect.animate_severity(ratio, wind_sign)
+	for(var/z_level in weather_objects)
+		for(var/obj/effect/abstract/weather_holder/holder as anything in weather_objects[z_level])
+			var/particles/weather/particle_effect = holder.particles
+			if(particle_effect)
+				particle_effect.animate_severity(ratio, wind_sign)
 
 /**
  * Adds a full-tile mask overlay on WEATHER_MASK_PLANE over impacted areas only. The particle weather render plate

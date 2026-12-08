@@ -11,6 +11,8 @@ SUBSYSTEM_DEF(weather)
 	var/list/processing = list()
 	var/list/eligible_zlevels = list()
 	var/list/next_hit_by_zlevel = list() //Used by barometers to know when the next storm is coming
+	/// Shared screen-space weather holders: z level -> alist(plane -> /obj/effect/abstract/weather_holder/z_level)
+	var/alist/z_particles = alist()
 
 /datum/controller/subsystem/weather/get_metrics()
 	. = ..()
@@ -56,7 +58,41 @@ SUBSYSTEM_DEF(weather)
 			for(var/z in levels_by_trait(target_trait))
 				LAZYINITLIST(eligible_zlevels["[z]"])
 				eligible_zlevels["[z]"][W] = probability
+	generate_holders(1, world.maxz)
 	return SS_INIT_SUCCESS
+
+/// Creates an empty per-z holder map for every existing z level.
+/datum/controller/subsystem/weather/proc/generate_holders(z_min, z_max)
+	if(z_max < z_min)
+		return
+	for(var/z_level in z_min to z_max)
+		if(isnull(z_particles[z_level]))
+			z_particles[z_level] = alist()
+
+/// Registers weather holders under one shared screen-space container per (z, plane).
+/datum/controller/subsystem/weather/proc/add_weather_objects(list/obj/effect/abstract/weather_holder/new_objects, z_level)
+	var/alist/holders_by_plane = z_particles[z_level]
+	if(isnull(holders_by_plane))
+		// A z level created after SSweather.Initialize() has no slot yet.
+		holders_by_plane = alist()
+		z_particles[z_level] = holders_by_plane
+
+	for(var/obj/effect/abstract/weather_holder/new_object as anything in new_objects)
+		var/obj/effect/abstract/weather_holder/z_level/holder = holders_by_plane[new_object.plane]
+		if(isnull(holder))
+			holder = new()
+			holder.plane = new_object.plane
+			holders_by_plane[new_object.plane] = holder
+		holder.vis_contents += new_object
+
+/// Detaches weather holders from the shared container for this z level.
+/datum/controller/subsystem/weather/proc/remove_weather_objects(list/old_objects, z_level)
+	var/alist/holders_by_plane = z_particles[z_level]
+	if(isnull(holders_by_plane))
+		return
+	for(var/plane in holders_by_plane)
+		var/obj/effect/abstract/weather_holder/z_level/holder = holders_by_plane[plane]
+		holder.vis_contents -= old_objects
 
 /datum/controller/subsystem/weather/proc/run_weather(datum/weather/weather_datum_type, z_levels)
 	if(istext(weather_datum_type))

@@ -42,7 +42,8 @@
 
 	var/datum/plane_master_group/home = parent
 	var/mob/our_lad = home.our_hud?.mymob
-	var/our_offset = GET_TURF_PLANE_OFFSET(our_lad)
+	var/atom/perspective = our_lad?.client?.eye || our_lad
+	var/our_offset = GET_TURF_PLANE_OFFSET(perspective)
 	plane_masters += care_about
 	RegisterSignal(care_about, COMSIG_QDELETING, PROC_REF(plane_master_deleted))
 	if(!length(active_weather))
@@ -78,11 +79,12 @@
 /datum/component/hide_weather_planes/proc/display_planes()
 	var/datum/plane_master_group/home = parent
 	var/mob/our_lad = home.our_hud?.mymob
-	var/our_offset = GET_TURF_PLANE_OFFSET(our_lad)
+	var/atom/perspective = our_lad?.client?.eye || our_lad
+	var/our_offset = GET_TURF_PLANE_OFFSET(perspective)
 	for(var/atom/movable/screen/plane_master/weather_concious as anything in plane_masters)
-		//If the plane is hidden, unhide it
-		if(weather_concious.force_hidden)
-			weather_concious.unhide_plane(our_lad)
+		// Refresh every dependent plate, not only hidden ones: an already visible particle plate still needs
+		// to pick up the holder created by a weather that just started on its z level.
+		weather_concious.unhide_plane(our_lad)
 
 		//Now we update the alpha of the plane based on our offset. Weather above us (lower offset) are transparent, weather at or below us (higher offset) are opaque.
 		if(weather_concious.offset >= our_offset)

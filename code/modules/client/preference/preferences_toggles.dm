@@ -757,4 +757,12 @@ GAME_VERB_DESC(/client, silence_current_midi, "Заглушить MIDI", "Заг
 	blackbox_message = "Переключение визуализации погоды на частицы"
 
 /datum/preference_toggle/toggle_particle_weather/set_toggles(client/user)
-	return
+	. = ..()
+	var/datum/hud/our_hud = user?.mob?.hud_used
+	if(!our_hud || !our_hud.master_groups[PLANE_GROUP_MAIN])
+		return
+
+	for(var/atom/movable/screen/plane_master/rendering_plate/particle_weather/weather_plate as anything in our_hud.get_true_plane_masters(RENDER_PLANE_PARTICLE_WEATHER))
+		weather_plate.update_state()
+	for(var/atom/movable/screen/plane_master/rendering_plate/particle_weather/weather_plate as anything in our_hud.get_true_plane_masters(RENDER_PLANE_EMISSIVE_PARTICLE_WEATHER))
+		weather_plate.update_state()

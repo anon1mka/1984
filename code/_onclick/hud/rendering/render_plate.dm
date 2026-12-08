@@ -207,11 +207,11 @@ INITIALIZE_IMMEDIATE(/atom/movable/render_plane_relay)
 	. = ..()
 	add_filter("specular_mask", 1, alpha_mask_filter(render_source = OFFSET_RENDER_TARGET(SPECULAR_MASK_RENDER_TARGET, offset)))
 
-/// Renders world-space particle weather (rain drops, ash, etc): real in-world emitters land directly on this
-/// plane, and the weather mask filter cuts them so they only show over impacted areas.
+/// Renders the shared screen-space particle weather holder (rain drops, ash, etc) for the client's current z level.
+/// The weather mask filter cuts the particles so they only show over impacted areas.
 /atom/movable/screen/plane_master/rendering_plate/particle_weather
 	name = "Particle Weather Plate"
-	documentation = "Renders in-world particle weather emitters. Masked by the weather mask so it doesn't draw over unaffected areas."
+	documentation = "Renders the shared per-z particle weather holder in screen space. Masked by the weather mask so drops do not draw over unaffected areas."
 	plane = RENDER_PLANE_PARTICLE_WEATHER
 	start_hidden = TRUE
 	critical = PLANE_CRITICAL_DISPLAY
@@ -225,6 +225,56 @@ INITIALIZE_IMMEDIATE(/atom/movable/render_plane_relay)
 	if(!.)
 		return
 	home.AddComponent(/datum/component/hide_weather_planes, src)
+	RegisterSignal(home, COMSIG_GROUP_HUD_CHANGED, PROC_REF(hud_changed))
+	hud_changed(null, null, home.our_hud)
+
+/atom/movable/screen/plane_master/rendering_plate/particle_weather/proc/hud_changed(datum/source, datum/hud/old_hud, datum/hud/new_hud)
+	SIGNAL_HANDLER
+	if(old_hud)
+		UnregisterSignal(old_hud, COMSIG_HUD_Z_CHANGED, PROC_REF(update_state))
+	if(new_hud)
+		RegisterSignal(new_hud, COMSIG_HUD_Z_CHANGED, PROC_REF(update_state))
+	update_state()
+
+/atom/movable/screen/plane_master/rendering_plate/particle_weather/proc/update_state(datum/source)
+	SIGNAL_HANDLER
+	vis_contents.Cut()
+
+	var/mob/viewer = home?.our_hud?.mymob
+	if(!viewer)
+		return
+	// The preference is a client setting, so it is checked here rather than when the shared holders are created.
+	if(!(viewer.canon_client?.prefs?.toggles3 & PREFTOGGLE_3_PARTICLE_WEATHER))
+		return
+	if(!SSmapping.initialized || !length(SSweather.z_particles))
+		return
+
+	// client.eye, not the mob, so ghosts and admin cameras follow what they actually observe.
+	var/turf/eye_turf = get_turf(viewer.canon_client?.eye || viewer)
+	if(!eye_turf)
+		return
+
+	var/list/stack_levels = SSmapping.get_connected_levels(eye_turf)
+	if(!length(stack_levels) || offset >= length(stack_levels))
+		return
+
+	// z stacks are ordered top-down and offset 0 is the top, so the offset indexes the stack directly.
+	var/our_z = stack_levels[offset + 1]
+	if(!our_z || GET_Z_PLANE_OFFSET(our_z) != offset)
+		return
+
+	var/alist/holders_by_plane = SSweather.z_particles[our_z]
+	if(isnull(holders_by_plane))
+		return
+
+	var/obj/effect/abstract/weather_holder/z_level/holder = holders_by_plane[plane]
+	if(holder)
+		vis_contents += holder
+
+/atom/movable/screen/plane_master/rendering_plate/particle_weather/show_to(mob/mymob)
+	. = ..()
+	if(.)
+		update_state()
 
 /// Emissive secondary plate for glowing weather embers; rendered onto the emissive plane as well.
 /atom/movable/screen/plane_master/rendering_plate/particle_weather/emissive
