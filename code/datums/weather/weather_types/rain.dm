@@ -12,6 +12,7 @@
 	telegraph_overlay = "light_rain"
 	weather_overlay = "rain"
 	end_overlay = "light_rain"
+	use_glow = FALSE
 
 	area_type = /area/planetoid
 	target_trait = ZTRAIT_RAIN
@@ -145,3 +146,21 @@
 		var/acid_multiplier = ((100 - min(human_target.getarmor(BODY_ZONE_CHEST, ACID), 100)) / 100) * 6
 		if(acid_multiplier > 0)
 			human_target.reagents.add_reagent(/datum/reagent/fluorine, acid_reagent_dose * acid_multiplier)
+
+/particles/weather/rain
+	icon = 'icons/effects/particles/generic.dmi'
+	icon_state = list("dot" = 1, "drop" = 4)
+	color = "#f4ffff"
+	position = generator(GEN_BOX, list(-510, -256, 0), list(400, 512, 0))
+	scale = list(1.6, 1.2)
+	grow = list(-0.016, -0.032)
+	rotation_max = -30
+	drift = generator(GEN_CIRCLE, 0, 1)
+	friction = 0.2
+	min_spawn = 30
+	max_spawn = 500
+	gravity_x_max = 8
+	gravity_y_min = -10
+
+/particles/weather/rain/acid
+	color = "#b7ffc9"

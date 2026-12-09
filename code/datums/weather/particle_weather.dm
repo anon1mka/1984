@@ -21,6 +21,7 @@
 	var/severity_cooldown = 2 SECONDS
 	/// Fraction of min_severity the telegraph starts at, so drops never stop spawning mid-storm.
 	var/severity_telegraph_floor = 0.2
+	var/particle_weather_alpha = 255
 
 	/// Current weather severity (0 to max_severity).
 	var/severity = 0
@@ -150,7 +151,24 @@
  */
 /datum/weather/particle/generate_overlay_cache()
 	. = ..()
+
 	if(stage == END_STAGE)
 		return
-	for(var/offset in 0 to SSmapping.max_plane_offset)
+
+	var/weather_state = ""
+	switch(stage)
+		if(STARTUP_STAGE)
+			weather_state = telegraph_overlay
+		if(MAIN_STAGE)
+			weather_state = weather_overlay
+		if(WIND_DOWN_STAGE)
+			weather_state = end_overlay
+
+	if(weather_state)
+		for(var/offset in 0 to SSmapping.max_plane_offset)
+			var/mutable_appearance/old_weather = mutable_appearance('icons/effects/weather_effects.dmi', weather_state, overlay_layer, plane = WEATHER_PLANE, offset_const = offset)
+			old_weather.color = weather_color
+			. += old_weather
+
+	for (var/offset in 0 to SSmapping.max_plane_offset)
 		. += mutable_appearance('icons/effects/weather_overlay.dmi', "weather_overlay", overlay_layer, plane = WEATHER_MASK_PLANE, offset_const = offset)

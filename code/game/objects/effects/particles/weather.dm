@@ -64,22 +64,3 @@
 	spawning = LERP(min_spawn, max_spawn, severity)
 	rotation = LERP(rotation_min, rotation_max, severity)
 	gravity = list(LERP(gravity_x_min, gravity_x_max, severity) + wind, LERP(gravity_y_min, gravity_y_max, severity), gravity_z)
-
-// MARK: Rain
-/particles/weather/rain
-	icon = 'icons/effects/particles/generic.dmi'
-	icon_state = list("dot" = 1, "drop" = 4)
-	color = "#f4ffff"
-	position = generator(GEN_BOX, list(-510, -256, 0), list(400, 512, 0))
-	scale = list(1.6, 1.2)
-	grow = list(-0.016, -0.032)
-	rotation_max = -30
-	drift = generator(GEN_CIRCLE, 0, 1)
-	friction = 0.2
-	min_spawn = 30
-	max_spawn = 500
-	gravity_x_max = 8
-	gravity_y_min = -10
-
-/particles/weather/rain/acid
-	color = "#b7ffc9"

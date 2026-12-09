@@ -3292,7 +3292,7 @@
 				if(!you_realy_want_do_this())
 					return
 				SSblackbox.record_feedback("tally", "admin_secrets_fun_used", 1,  "Weather Ash Storm")
-				SSweather.run_weather(/datum/weather/ash_storm)
+				SSweather.run_weather(/datum/weather/particle/ash_storm)
 				message_admins("[key_name_admin(usr)] spawned an ash storm on the mining level")
 			if("weatherrain")
 				if(!you_realy_want_do_this())

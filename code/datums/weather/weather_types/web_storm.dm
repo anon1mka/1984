@@ -12,6 +12,7 @@
 	overlay_layer = MOB_LAYER
 	overlay_planes = list(GAME_PLANE)
 	weather_sound = 'sound/creatures/terrorspiders/queen_shriek.ogg'
+	use_glow = FALSE
 
 	end_duration = 10 SECONDS
 	end_message = span_notice_alt("Поток паутины прекращается.")

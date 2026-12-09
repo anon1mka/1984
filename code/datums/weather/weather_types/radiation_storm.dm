@@ -11,6 +11,7 @@
 	weather_duration_lower = 600
 	weather_color = "green"
 	weather_sound = 'sound/announcer/bloblarm.ogg'
+	use_glow = FALSE
 
 	end_duration = 100
 	end_message = span_notice_alt("The air seems to be cooling off again.")

@@ -14,6 +14,7 @@
 	overlay_layer = MOB_LAYER
 	overlay_planes = list(GAME_PLANE)
 	weather_sound = 'sound/magic/mutate.ogg'
+	use_glow = FALSE
 
 	end_duration = 10 SECONDS
 	end_message = span_notice_alt("Поток частиц осел.")

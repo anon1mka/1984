@@ -25,6 +25,7 @@
 
 	area_type = /area
 	protected_areas = list(/area/space)
+	use_glow = FALSE
 
 	immunity_type = TRAIT_WEATHER_IMMUNE
 

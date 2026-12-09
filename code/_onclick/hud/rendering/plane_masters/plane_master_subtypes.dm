@@ -317,6 +317,25 @@
 		return
 	home.AddComponent(/datum/component/hide_weather_planes, src)
 
+/atom/movable/screen/plane_master/weather/proc/update_state()
+	var/mob/mymob = home?.our_hud?.mymob
+	if(!mymob)
+		return
+	var/client/viewer_client = mymob.canon_client
+	if(!viewer_client)
+		return
+
+	if(viewer_client.prefs.toggles3 & PREFTOGGLE_3_PARTICLE_WEATHER)
+		disable_alpha()
+		return
+
+	var/atom/perspective = viewer_client.eye || mymob
+	var/our_offset = GET_TURF_PLANE_OFFSET(perspective)
+	if(offset >= our_offset)
+		enable_alpha()
+	else
+		disable_alpha()
+
 /atom/movable/screen/plane_master/weather_mask
 	name = "Weather Mask"
 	documentation = "Used to mask particle weather effects to cut out areas unaffected by weather."
@@ -332,6 +351,41 @@
 	if(!.)
 		return
 	home.AddComponent(/datum/component/hide_weather_planes, src)
+
+// MARK: Weather glow
+/atom/movable/screen/plane_master/weather_glow
+	name = "Weather Glow"
+	documentation = "Holds the glowing parts of the main tiling 32x32 sprites of weather."
+	plane = WEATHER_GLOW_PLANE
+	start_hidden = TRUE
+	critical = PLANE_CRITICAL_DISPLAY
+	render_relay_planes = list(RENDER_PLANE_GAME)
+
+/atom/movable/screen/plane_master/weather_glow/set_home(datum/plane_master_group/home)
+	. = ..()
+	if(!.)
+		return
+	home.AddComponent(/datum/component/hide_weather_planes, src)
+
+/// Per-client: glow_weather.dmi works only together with particles, hide when particle weather is OFF.
+/atom/movable/screen/plane_master/weather_glow/proc/update_state()
+	var/mob/mymob = home?.our_hud?.mymob
+	if(!mymob)
+		return
+	var/client/viewer_client = mymob.canon_client
+	if(!viewer_client)
+		return
+
+	if(!(viewer_client.prefs.toggles3 & PREFTOGGLE_3_PARTICLE_WEATHER))
+		disable_alpha()
+		return
+
+	var/atom/perspective = viewer_client.eye || mymob
+	var/our_offset = GET_TURF_PLANE_OFFSET(perspective)
+	if(offset >= our_offset)
+		enable_alpha()
+	else
+		disable_alpha()
 
 // MARK: Massive object
 /atom/movable/screen/plane_master/massive_obj

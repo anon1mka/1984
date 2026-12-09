@@ -51,12 +51,18 @@
 		return
 
 	//If there's weather to care about we unhide our new plane and adjust its alpha
+	care_about.disable_alpha()
 	care_about.unhide_plane(our_lad)
 	if(care_about.offset >= our_offset)
 		care_about.enable_alpha()
-		return
-
-	care_about.disable_alpha()
+	else
+		care_about.disable_alpha()
+	if(istype(care_about, /atom/movable/screen/plane_master/weather))
+		var/atom/movable/screen/plane_master/weather/weather_plate = care_about
+		weather_plate.update_state()
+	else if(istype(care_about, /atom/movable/screen/plane_master/weather_glow))
+		var/atom/movable/screen/plane_master/weather_glow/glow_plate = care_about
+		glow_plate.update_state()
 
 /datum/component/hide_weather_planes/proc/new_hud_attached(datum/source, datum/hud/old_hud, datum/hud/new_hud)
 	SIGNAL_HANDLER
@@ -82,15 +88,18 @@
 	var/atom/perspective = our_lad?.client?.eye || our_lad
 	var/our_offset = GET_TURF_PLANE_OFFSET(perspective)
 	for(var/atom/movable/screen/plane_master/weather_concious as anything in plane_masters)
-		// Refresh every dependent plate, not only hidden ones: an already visible particle plate still needs
-		// to pick up the holder created by a weather that just started on its z level.
 		weather_concious.unhide_plane(our_lad)
-
-		//Now we update the alpha of the plane based on our offset. Weather above us (lower offset) are transparent, weather at or below us (higher offset) are opaque.
 		if(weather_concious.offset >= our_offset)
 			weather_concious.enable_alpha()
 		else
 			weather_concious.disable_alpha()
+		// Pref-sensitive planes must re-apply their alpha after the offset pass.
+		if(istype(weather_concious, /atom/movable/screen/plane_master/weather))
+			var/atom/movable/screen/plane_master/weather/weather_plate = weather_concious
+			weather_plate.update_state()
+		else if(istype(weather_concious, /atom/movable/screen/plane_master/weather_glow))
+			var/atom/movable/screen/plane_master/weather_glow/glow_plate = weather_concious
+			glow_plate.update_state()
 
 ///Hides the planes from the mob when no weather is occuring
 /datum/component/hide_weather_planes/proc/hide_planes()

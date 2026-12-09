@@ -10,6 +10,7 @@
 	weather_duration_upper = 10 MINUTES
 	weather_color = COLOR_YELLOW
 	weather_sound = 'sound/misc/bloblarm.ogg' // also used by radiation storm and SM
+	use_glow = FALSE
 
 	end_duration = 10 // wind_down() does not do anything for this event, so we just trigger end() semi-immediately
 	end_message = null

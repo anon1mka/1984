@@ -19,6 +19,7 @@
 	var/weather_sound
 	var/weather_overlay
 	var/weather_color = null
+	var/weather_alpha = 255
 
 	var/end_message = span_danger_alt("The wind relents its assault.") //Displayed once the wather is over
 	var/end_duration = 30 SECONDS //In deciseconds, how long the "wind-down" graphic will appear before vanishing entirely
@@ -38,11 +39,13 @@
 	var/overlay_layer = AREA_LAYER
 	/// Plane the weather tile overlay renders to. Particle weather overrides this to list() so the tiles
 	/// don't render at all and the in-world particle emitters become the only visual.
-	var/list/overlay_planes = list(WEATHER_PLANE)
+	var/list/overlay_planes = list(WEATHER_PLANE, PARTICLE_WEATHER_PLANE)
 	var/aesthetic = FALSE //If the weather has no purpose other than looks
 	/// Used by mobs (or movables containing mobs, such as enviro bags) to prevent them from being affected by the weather.
 	var/immunity_type
-
+	/// If this bit of weather should also draw an overlay that's uneffected by lighting onto the area
+	/// Taken from weather_glow.dmi
+	var/use_glow = TRUE
 	/// List of all overlays to apply to our turfs
 	var/list/overlay_cache
 
@@ -252,9 +255,14 @@
 
 	var/list/gen_overlay_cache = list()
 	for(var/offset in 0 to SSmapping.max_plane_offset)
-		for(var/overlay_plane in overlay_planes)
-			var/mutable_appearance/new_weather_overlay = mutable_appearance('icons/effects/weather_effects.dmi', weather_state, overlay_layer, plane = overlay_plane, offset_const = offset)
-			new_weather_overlay.color = weather_color
-			gen_overlay_cache += new_weather_overlay
+		if(use_glow)
+			var/mutable_appearance/glow_overlay = mutable_appearance('icons/effects/glow_weather.dmi', weather_state, overlay_layer, null, WEATHER_GLOW_PLANE, weather_alpha, offset_const = offset)
+			glow_overlay.color = weather_color
+			gen_overlay_cache += glow_overlay
+		if(!istype(src, /datum/weather/particle))
+			for(var/overlay_plane in overlay_planes)
+				var/mutable_appearance/new_weather_overlay = mutable_appearance('icons/effects/weather_effects.dmi', weather_state, overlay_layer, plane = overlay_plane, offset_const = offset)
+				new_weather_overlay.color = weather_color
+				gen_overlay_cache += new_weather_overlay
 
 	return gen_overlay_cache

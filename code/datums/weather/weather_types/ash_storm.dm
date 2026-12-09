@@ -1,5 +1,6 @@
 //Ash storms happen frequently on lavaland. They heavily obscure vision, and cause high fire damage to anyone caught outside.
-/datum/weather/ash_storm
+/datum/weather/particle/ash_storm
+	particle_type = /particles/weather/ash_storm
 	name = "ash storm"
 	desc = "Мощная атмосферная буря поднимает пепел с поверхности планеты, обрушивая его на землю и нанося сильные ожоги незащищённым существам."
 
@@ -26,13 +27,13 @@
 	var/list/weak_sounds = list()
 	var/list/strong_sounds = list()
 
-/datum/weather/ash_storm/proc/is_shuttle_docked(shuttleId, dockId)
+/datum/weather/particle/ash_storm/proc/is_shuttle_docked(shuttleId, dockId)
 	var/obj/docking_port/mobile/M = SSshuttle.getShuttle(shuttleId)
 	var/obj/docking_port/stationary/S = M.get_docked()
 
 	return S.id == dockId
 
-/datum/weather/ash_storm/proc/update_eligible_areas()
+/datum/weather/particle/ash_storm/proc/update_eligible_areas()
 	var/list/eligible_areas = list()
 	for(var/z in impacted_z_levels)
 		eligible_areas += SSmapping.areas_in_z["[z]"]
@@ -48,7 +49,7 @@
 			weak_sounds[place] = /datum/looping_sound/weak_inside_ashstorm
 			strong_sounds[place] = /datum/looping_sound/active_inside_ashstorm
 
-/datum/weather/ash_storm/proc/update_audio(next_stage)
+/datum/weather/particle/ash_storm/proc/update_audio(next_stage)
 	switch(next_stage)
 		if(STARTUP_STAGE)
 			GLOB.ash_storm_sounds += weak_sounds
@@ -64,21 +65,21 @@
 		if(END_STAGE)
 			GLOB.ash_storm_sounds -= weak_sounds
 
-/datum/weather/ash_storm/telegraph()
+/datum/weather/particle/ash_storm/telegraph()
 	. = ..()
 	if(.)
 		update_eligible_areas()
 		update_audio(STARTUP_STAGE)
 
-/datum/weather/ash_storm/start()
+/datum/weather/particle/ash_storm/start()
 	update_audio(MAIN_STAGE)
 	. = ..()
 
-/datum/weather/ash_storm/wind_down()
+/datum/weather/particle/ash_storm/wind_down()
 	update_audio(WIND_DOWN_STAGE)
 	. = ..()
 
-/datum/weather/ash_storm/end()
+/datum/weather/particle/ash_storm/end()
 	update_audio(END_STAGE)
 	. = ..()
 	for(var/turf/simulated/floor/plating/asteroid/basalt/basalt as anything in GLOB.dug_up_basalt)
@@ -86,7 +87,7 @@
 			continue
 		basalt.refill_dug()
 
-/datum/weather/ash_storm/can_weather_act(mob/living/mob_to_check)
+/datum/weather/particle/ash_storm/can_weather_act(mob/living/mob_to_check)
 	. = ..()
 	if(!.)
 		return .
@@ -99,7 +100,7 @@
 		if(borer.host?.get_main_thermal_protection() >= FIRE_IMMUNITY_MAX_TEMP_PROTECT)
 			return FALSE
 
-/datum/weather/ash_storm/weather_act(mob/living/target)
+/datum/weather/particle/ash_storm/weather_act(mob/living/target)
 	if(!target.mind && target.stat == DEAD || !ishuman(target)) //mind&stat check for optimization against dead roundstart dolls
 		target.adjustFireLoss(4)
 		return
@@ -119,7 +120,7 @@
 	target.apply_damage((1 - target.getarmor(BODY_ZONE_PRECISE_R_FOOT, FIRE) / 100) * THERMAL_PROTECTION_FOOT_RIGHT * 4, BURN, BODY_ZONE_PRECISE_R_FOOT)
 
 //Emberfalls are the result of an ash storm passing by close to the playable area of lavaland. They have a 10% chance to trigger in place of an ash storm.
-/datum/weather/ash_storm/emberfall
+/datum/weather/particle/ash_storm/emberfall
 	name = "emberfall"
 	desc = "Проходящая пепельная буря покрывает землю безвредными угольками."
 
@@ -132,3 +133,25 @@
 	aesthetic = TRUE
 
 	probability = 10
+
+/particles/weather/ash_storm
+	icon = 'icons/effects/particles/smoke.dmi'
+	icon_state = list("chill_1" = 4, "chill_2" = 3, "chill_3" = 2)
+	position = generator(GEN_BOX, list(-510, -256, 0), list(400, 512, 0))
+	grow = list(-0.01, -0.01)
+	gravity = list(0, -7, 0.5)
+	drift = generator(GEN_BOX, list(-1, -1, 0), list(1, 0, 0))
+	friction = 0.3
+	min_spawn = 20
+	max_spawn = 400
+	wind_strength = 16
+	spin = generator(GEN_NUM, -5, 5, NORMAL_RAND)
+	/// Y-coordinate of our gravity
+	var/gravity_power = -12
+
+/particles/weather/ash_storm/animate_severity(severity)
+	. = ..()
+	if (length(gravity) > 1)
+		gravity[2] = gravity_power * severity
+	else
+		gravity = list(gravity[1], gravity_power * severity, 0.5)

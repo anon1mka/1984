@@ -243,14 +243,17 @@ INITIALIZE_IMMEDIATE(/atom/movable/render_plane_relay)
 	var/mob/viewer = home?.our_hud?.mymob
 	if(!viewer)
 		return
-	// The preference is a client setting, so it is checked here rather than when the shared holders are created.
-	if(!(viewer.canon_client?.prefs?.toggles3 & PREFTOGGLE_3_PARTICLE_WEATHER))
+	var/client/viewer_client = viewer.canon_client
+	if(!viewer_client)
 		return
+
+	if(!(viewer_client.prefs.toggles3 & PREFTOGGLE_3_PARTICLE_WEATHER))
+		return
+
 	if(!SSmapping.initialized || !length(SSweather.z_particles))
 		return
 
-	// client.eye, not the mob, so ghosts and admin cameras follow what they actually observe.
-	var/turf/eye_turf = get_turf(viewer.canon_client?.eye || viewer)
+	var/turf/eye_turf = get_turf(viewer_client.eye || viewer)
 	if(!eye_turf)
 		return
 
@@ -258,15 +261,16 @@ INITIALIZE_IMMEDIATE(/atom/movable/render_plane_relay)
 	if(!length(stack_levels) || offset >= length(stack_levels))
 		return
 
-	// z stacks are ordered top-down and offset 0 is the top, so the offset indexes the stack directly.
 	var/our_z = stack_levels[offset + 1]
 	if(!our_z || GET_Z_PLANE_OFFSET(our_z) != offset)
+		return
+
+	if(plane != RENDER_PLANE_PARTICLE_WEATHER)
 		return
 
 	var/alist/holders_by_plane = SSweather.z_particles[our_z]
 	if(isnull(holders_by_plane))
 		return
-
 	var/obj/effect/abstract/weather_holder/z_level/holder = holders_by_plane[plane]
 	if(holder)
 		vis_contents += holder
@@ -704,3 +708,13 @@ INITIALIZE_IMMEDIATE(/atom/movable/render_plane_relay)
 	var/offset_plane = real_plane - (PLANE_RANGE * new_offset)
 	var/new_layer = (offset_plane + abs(LOWEST_EVER_PLANE * 30))
 	rpr.layer = new_layer
+
+/atom/movable/screen/weather_effects_overlay
+	screen_loc = "CENTER"
+	layer = -1
+	plane = RENDER_PLANE_PARTICLE_WEATHER
+	appearance_flags = PASS_MOUSE | NO_CLIENT_COLOR | KEEP_TOGETHER
+	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
+	icon = 'icons/effects/weather_effects.dmi'
+	icon_state = null
+	alpha = 255

@@ -13,6 +13,7 @@
 
 	end_message = span_danger_alt("The ground cools and returns to its usual form.")
 	end_duration = 0
+	use_glow = FALSE
 
 	area_type = /area
 	protected_areas = list(/area/space)
