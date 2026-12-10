@@ -13,6 +13,8 @@
 	weather_overlay = "rain"
 	end_overlay = "light_rain"
 	use_glow = FALSE
+	cleaning = TRUE
+	clean_chance = 2
 
 	area_type = /area/planetoid
 	target_trait = ZTRAIT_RAIN
@@ -108,6 +110,7 @@
 	probability = 10
 	optimal_severity = 20
 	max_severity = 25
+	cleaning = FALSE
 
 /datum/weather/particle/rain/drizzle/update_audio(next_stage)
 	switch(next_stage)

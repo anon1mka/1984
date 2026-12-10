@@ -18,7 +18,7 @@
 	/// Optimal severity the weather reaches at the peak of its main stage.
 	var/optimal_severity = 70
 	/// How often (in deciseconds) severity may change. Don't set this too low or it'll look jank.
-	var/severity_cooldown = 2 SECONDS
+	var/severity_cooldown = 5 SECONDS
 	/// Fraction of min_severity the telegraph starts at, so drops never stop spawning mid-storm.
 	var/severity_telegraph_floor = 0.2
 	var/particle_weather_alpha = 255
@@ -102,13 +102,12 @@
 		var/new_severity = severity
 		switch(stage)
 			if(STARTUP_STAGE)
-				// Ease up from a whisper to min_severity across the telegraph. Never touches 0, or spawning cuts out.
+				// Ramp from a small floor straight to the peak across the telegraph, so MAIN_STAGE opens at full intensity.
 				stage_progress = INVERSE_LERP(0, max(telegraph_duration, 1), world.time - stage_started_at)
-				new_severity = min_severity * (severity_telegraph_floor + (1 - severity_telegraph_floor) * stage_progress)
+				new_severity = optimal_severity * (severity_telegraph_floor + (1 - severity_telegraph_floor) * stage_progress)
 			if(MAIN_STAGE)
-				// Climb to optimal_severity over the first half of the storm, then hold the peak for the rest.
-				stage_progress = min(INVERSE_LERP(0, max(weather_duration * 0.5, 1), world.time - stage_started_at), 1)
-				new_severity = LERP(min_severity, optimal_severity, stage_progress)
+				// Hold the peak; the jitter below keeps it from looking frozen.
+				new_severity = optimal_severity
 			if(WIND_DOWN_STAGE)
 				// Fade from wherever the storm actually got to, so short storms don't jump back up.
 				stage_progress = INVERSE_LERP(0, max(end_duration, 1), world.time - stage_started_at)

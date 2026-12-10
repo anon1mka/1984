@@ -234,6 +234,7 @@ INITIALIZE_IMMEDIATE(/atom/movable/render_plane_relay)
 		UnregisterSignal(old_hud, COMSIG_HUD_Z_CHANGED, PROC_REF(update_state))
 	if(new_hud)
 		RegisterSignal(new_hud, COMSIG_HUD_Z_CHANGED, PROC_REF(update_state))
+		RegisterSignal(new_hud, COMSIG_HUD_EYE_CHANGED, PROC_REF(update_state))
 	update_state()
 
 /atom/movable/screen/plane_master/rendering_plate/particle_weather/proc/update_state(datum/source)
@@ -263,9 +264,6 @@ INITIALIZE_IMMEDIATE(/atom/movable/render_plane_relay)
 
 	var/our_z = stack_levels[offset + 1]
 	if(!our_z || GET_Z_PLANE_OFFSET(our_z) != offset)
-		return
-
-	if(plane != RENDER_PLANE_PARTICLE_WEATHER)
 		return
 
 	var/alist/holders_by_plane = SSweather.z_particles[our_z]

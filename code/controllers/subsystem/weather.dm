@@ -13,6 +13,9 @@ SUBSYSTEM_DEF(weather)
 	var/list/next_hit_by_zlevel = list() //Used by barometers to know when the next storm is coming
 	/// Shared screen-space weather holders: z level -> alist(plane -> /obj/effect/abstract/weather_holder/z_level)
 	var/alist/z_particles = alist()
+	/// All live cleanables on the map. Populated by /obj/effect/decal/cleanable/Initialize, pruned on Destroy.
+	/// Cleaning weathers iterate this list and progressively wash away decals in their impacted areas.
+	var/list/obj/effect/decal/cleanable/cleanable_list = list()
 
 /datum/controller/subsystem/weather/get_metrics()
 	. = ..()
@@ -36,6 +39,36 @@ SUBSYSTEM_DEF(weather)
 		for(var/mob/living/act_on as anything in GLOB.mob_living_list)
 			if(our_event.can_weather_act(act_on))
 				our_event.weather_act(act_on)
+
+	// Progressive cleanable removal for active cleaning weathers
+	if(length(cleanable_list))
+		var/list/datum/weather/cleaning_weathers = null
+		for(var/datum/weather/W in processing)
+			if(W.cleaning && W.stage == MAIN_STAGE)
+				LAZYADD(cleaning_weathers, W)
+
+		if(cleaning_weathers)
+			for(var/obj/effect/decal/cleanable/cleanable as anything in cleanable_list)
+				if(QDELETED(cleanable))
+					cleanable_list -= cleanable
+					continue
+				if(cleanable.cleaning_animation || !cleanable.washable_by_rain)
+					continue
+				var/turf/cleanable_turf = get_turf(cleanable)
+				if(!cleanable_turf)
+					continue
+
+				for(var/datum/weather/W in cleaning_weathers)
+					if(!(cleanable_turf.z in W.impacted_z_levels))
+						continue
+					if(!(get_area(cleanable_turf) in W.impacted_areas))
+						continue
+					if(prob(W.clean_chance))
+						cleanable.fade_and_disappear()
+					break
+
+	// start random weather on relevant levels
+	for(var/z in eligible_zlevels)
 
 	// start random weather on relevant levels
 	for(var/z in eligible_zlevels)

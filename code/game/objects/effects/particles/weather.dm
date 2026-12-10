@@ -22,9 +22,11 @@
 	spawning = 0
 	width = 800
 	height = 800
-	count = 24000
+	count = 8000
 	// Droplets only need enough life to cross the view; anything longer just parks off-screen drops in count.
 	lifespan = 3 SECONDS
+	fade = 1 SECONDS
+	fadein = 0.5 SECONDS
 	/// Random horizontal acceleration layered on top of the gravity curve each severity tick.
 	var/wind_strength = 0
 	/// Spawn rate per tick at severity 0, so the weather eases in instead of snapping on.

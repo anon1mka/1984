@@ -10,6 +10,11 @@
 	/// If TRUE, gains TRAIT_MOPABLE on init - thus this cleanable will cleaned if its turf is cleaned
 	/// Set to FALSE for things that hang high on the walls or things which generally shouldn't be mopped up
 	var/is_mopped = TRUE
+	/// If TRUE, this decal can be gradually washed away by rain and similar cleaning weathers.
+	/// Set to FALSE for decals that should never be cleaned by weather (ritual circles, permanent stains, etc).
+	var/washable_by_rain = TRUE
+	/// Internal guard: TRUE while fade_and_disappear() is playing, so SSweather skips this decal.
+	var/cleaning_animation = FALSE
 
 /obj/effect/decal/cleanable/Initialize(mapload)
 	. = ..()
@@ -34,7 +39,11 @@
 	if(our_turf && is_station_level(our_turf.z))
 		SSblackbox.record_feedback("tally", "station_mess_created", 1, name)
 
+	SSweather.cleanable_list += src
+
 /obj/effect/decal/cleanable/Destroy()
+	SSweather.cleanable_list -= src
+
 	var/turf/our_turf = get_turf(src)
 	if(our_turf && is_station_level(our_turf.z))
 		SSblackbox.record_feedback("tally", "station_mess_destroyed", 1, name)
@@ -61,3 +70,10 @@
 		qdel(src)
 		. |= COMPONENT_CLEANED|COMPONENT_CLEANED_GAIN_XP
 
+/obj/effect/decal/cleanable/proc/fade_and_disappear()
+	if(cleaning_animation)
+		return
+	cleaning_animation = TRUE
+	var/fade_time = rand(3, 7) SECONDS
+	animate(src, alpha = 0, time = fade_time)
+	QDEL_IN(src, fade_time + 1)

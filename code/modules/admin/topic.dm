@@ -9,7 +9,7 @@
 		message_admins("Debug mode enabled, call not blocked. Please ask your coders to review this round's logs.")
 		log_world("UAH: [href]")
 		return TRUE
-	log_admin_private("[key_name(usr)] clicked an href with [msg] authorization key! [href]")
+	log_admin_private("[key_name(usr)] clicked an href with [msg] authorization key! [href]", usr)
 
 #define POWER_ALL "Power all APCs"
 #define REPAIR_ALL "Repair all APCs"

@@ -1,6 +1,5 @@
 //Ash storms happen frequently on lavaland. They heavily obscure vision, and cause high fire damage to anyone caught outside.
 /datum/weather/particle/ash_storm
-	particle_type = /particles/weather/ash_storm
 	name = "ash storm"
 	desc = "Мощная атмосферная буря поднимает пепел с поверхности планеты, обрушивая его на землю и нанося сильные ожоги незащищённым существам."
 
@@ -17,11 +16,12 @@
 
 	area_type = /area/lavaland/surface/outdoors
 	target_trait = ZTRAIT_ASHSTORM
-
+	particle_type = /particles/weather/ash_storm
+	emissive_type = /particles/weather/ash_storm/embers
 	immunity_type = TRAIT_ASHSTORM_IMMUNE
 
 	probability = 90
-
+	wind_sign = -1
 	barometer_predictable = TRUE
 
 	var/list/weak_sounds = list()
@@ -129,7 +129,8 @@
 
 	end_message = span_notice_alt("Пеплопад ослабевает и прекращается. Ещё один слой затвердевшей сажи ложится на базальт под ногами.")
 	end_sound = null
-
+	particle_type = /particles/weather/ash_storm/emberfall
+	emissive_type = /particles/weather/ash_storm/embers/emberfall
 	aesthetic = TRUE
 
 	probability = 10
@@ -139,19 +140,30 @@
 	icon_state = list("chill_1" = 4, "chill_2" = 3, "chill_3" = 2)
 	position = generator(GEN_BOX, list(-510, -256, 0), list(400, 512, 0))
 	grow = list(-0.01, -0.01)
-	gravity = list(0, -7, 0.5)
+	gravity_y_min = -12
+	gravity_y_max = -12
 	drift = generator(GEN_BOX, list(-1, -1, 0), list(1, 0, 0))
 	friction = 0.3
 	min_spawn = 20
 	max_spawn = 400
 	wind_strength = 16
 	spin = generator(GEN_NUM, -5, 5, NORMAL_RAND)
-	/// Y-coordinate of our gravity
-	var/gravity_power = -12
 
-/particles/weather/ash_storm/animate_severity(severity)
-	. = ..()
-	if (length(gravity) > 1)
-		gravity[2] = gravity_power * severity
-	else
-		gravity = list(gravity[1], gravity_power * severity, 0.5)
+/particles/weather/ash_storm/embers
+	icon = 'icons/effects/particles/generic.dmi'
+	icon_state = list("dot" = 4, "cross" = 2, "curl" = 1)
+	fade = 2 SECONDS
+	fadein = 1 SECONDS
+	max_spawn = 250
+	min_spawn = 50
+	color = LIGHT_COLOR_FIRE
+
+/particles/weather/ash_storm/emberfall
+	min_spawn = 20
+	max_spawn = 200
+	wind_strength = 3
+
+/particles/weather/ash_storm/embers/emberfall
+	min_spawn = 20
+	max_spawn = 200
+	wind_strength = 3

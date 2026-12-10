@@ -50,6 +50,11 @@
 	var/list/overlay_cache
 
 	var/stage = END_STAGE //The stage of the weather, from 1-4
+	/// If TRUE, this weather progressively washes away /obj/effect/decal/cleanable in its impacted areas.
+	var/cleaning = FALSE
+	/// Per-fire-tick chance (0-100) to wash each eligible cleanable while cleaning is active.
+	/// SSweather fires once per second, so clean_chance = 1 is roughly 5% per 5 seconds.
+	var/clean_chance = 1
 
 	// These are read by the weather subsystem and used to determine when and where to run the weather.
 	var/probability = 0 // Weight amongst other eligible weather. If zero, will never happen randomly.
