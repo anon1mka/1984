@@ -24,6 +24,10 @@
 	wind_sign = -1
 	barometer_predictable = TRUE
 
+	weather_flags = (WEATHER_MOBS | WEATHER_BAROMETER | WEATHER_THUNDER)
+	turf_thunder_chance = THUNDER_CHANCE_VERY_RARE
+	thunder_color = "#7a0000"
+
 	var/list/weak_sounds = list()
 	var/list/strong_sounds = list()
 
@@ -33,91 +37,50 @@
 
 	return S.id == dockId
 
-/datum/weather/particle/ash_storm/proc/update_eligible_areas()
-	var/list/eligible_areas = list()
-	for(var/z in impacted_z_levels)
-		eligible_areas += SSmapping.areas_in_z["[z]"]
-
-	for(var/i in 1 to length(eligible_areas))
-		var/area/place = eligible_areas[i]
-		if(is_area_shuttle(place)) // Don't play storm audio to shuttles that are not at lavaland
-			continue
-		if(place.outdoors)
-			weak_sounds[place] = /datum/looping_sound/weak_outside_ashstorm
-			strong_sounds[place] = /datum/looping_sound/active_outside_ashstorm
-		else
-			weak_sounds[place] = /datum/looping_sound/weak_inside_ashstorm
-			strong_sounds[place] = /datum/looping_sound/active_inside_ashstorm
-
-/datum/weather/particle/ash_storm/proc/update_audio(next_stage)
-	switch(next_stage)
-		if(STARTUP_STAGE)
-			GLOB.ash_storm_sounds += weak_sounds
-
-		if(MAIN_STAGE)
-			GLOB.ash_storm_sounds -= weak_sounds
-			GLOB.ash_storm_sounds += strong_sounds
-
-		if(WIND_DOWN_STAGE)
-			GLOB.ash_storm_sounds -= strong_sounds
-			GLOB.ash_storm_sounds += weak_sounds
-
-		if(END_STAGE)
-			GLOB.ash_storm_sounds -= weak_sounds
-
 /datum/weather/particle/ash_storm/telegraph()
-	. = ..()
-	if(.)
-		update_eligible_areas()
-		update_audio(STARTUP_STAGE)
+	for(var/area/impacted_area as anything in impacted_areas)
+		if(impacted_area.outdoors)
+			weak_sounds[impacted_area] = /datum/looping_sound/weak_outside_ashstorm
+			strong_sounds[impacted_area] = /datum/looping_sound/active_outside_ashstorm
+		else
+			weak_sounds[impacted_area] = /datum/looping_sound/weak_inside_ashstorm
+			strong_sounds[impacted_area] = /datum/looping_sound/active_inside_ashstorm
+
+	// We modify this list instead of setting it to weak/strong sounds in order to preserve things that hold a reference to it.
+	// It's essentially a playlist for a bunch of components that chose what sound to loop based on the area a player is in.
+	GLOB.ash_storm_sounds += weak_sounds
+	return ..()
 
 /datum/weather/particle/ash_storm/start()
-	update_audio(MAIN_STAGE)
-	. = ..()
+	GLOB.ash_storm_sounds -= weak_sounds
+	GLOB.ash_storm_sounds += strong_sounds
+	return ..()
 
 /datum/weather/particle/ash_storm/wind_down()
-	update_audio(WIND_DOWN_STAGE)
-	. = ..()
+	GLOB.ash_storm_sounds -= strong_sounds
+	GLOB.ash_storm_sounds += weak_sounds
+	return ..()
 
 /datum/weather/particle/ash_storm/end()
-	update_audio(END_STAGE)
-	. = ..()
+	GLOB.ash_storm_sounds -= weak_sounds
+	GLOB.ash_storm_sounds -= strong_sounds
 	for(var/turf/simulated/floor/plating/asteroid/basalt/basalt as anything in GLOB.dug_up_basalt)
 		if(!(basalt.loc in impacted_areas) || !(basalt.z in impacted_z_levels))
 			continue
 		basalt.refill_dug()
+	return ..()
 
-/datum/weather/particle/ash_storm/can_weather_act(mob/living/mob_to_check)
+/datum/weather/particle/ash_storm/recursive_weather_protection_check(atom/to_check)
 	. = ..()
-	if(!.)
-		return .
-	if(ishuman(mob_to_check))
-		var/mob/living/carbon/human/human_mob = mob_to_check
-		if(human_mob.get_main_thermal_protection() >= FIRE_IMMUNITY_MAX_TEMP_PROTECT)
-			return FALSE
-	else if(isborer(mob_to_check))
-		var/mob/living/simple_animal/borer/borer = mob_to_check
-		if(borer.host?.get_main_thermal_protection() >= FIRE_IMMUNITY_MAX_TEMP_PROTECT)
-			return FALSE
-
-/datum/weather/particle/ash_storm/weather_act(mob/living/target)
-	if(!target.mind && target.stat == DEAD || !ishuman(target)) //mind&stat check for optimization against dead roundstart dolls
-		target.adjustFireLoss(4)
+	if(. || !ishuman(to_check))
 		return
+	var/mob/living/carbon/human/human_to_check = to_check
+	if(human_to_check.get_main_thermal_protection() >= FIRE_IMMUNITY_MAX_TEMP_PROTECT)
+		return TRUE
 
-	target.apply_damage((1 - target.getarmor(BODY_ZONE_HEAD, FIRE) / 100) * THERMAL_PROTECTION_HEAD * 4, BURN, BODY_ZONE_HEAD)
-	target.apply_damage((1 - target.getarmor(BODY_ZONE_CHEST, FIRE) / 100) * THERMAL_PROTECTION_UPPER_TORSO * 4, BURN, BODY_ZONE_CHEST)
-	target.apply_damage((1 - target.getarmor(BODY_ZONE_PRECISE_GROIN, FIRE) / 100) * THERMAL_PROTECTION_LOWER_TORSO * 4, BURN, BODY_ZONE_PRECISE_GROIN)
-
-	target.apply_damage((1 - target.getarmor(BODY_ZONE_L_ARM, FIRE) / 100) * THERMAL_PROTECTION_ARM_LEFT * 4, BURN, BODY_ZONE_L_ARM)
-	target.apply_damage((1 - target.getarmor(BODY_ZONE_PRECISE_L_HAND, FIRE) / 100) * THERMAL_PROTECTION_HAND_LEFT * 4, BURN, BODY_ZONE_PRECISE_L_HAND)
-	target.apply_damage((1 - target.getarmor(BODY_ZONE_R_ARM, FIRE) / 100) * THERMAL_PROTECTION_ARM_RIGHT * 4, BURN, BODY_ZONE_R_ARM)
-	target.apply_damage((1 - target.getarmor(BODY_ZONE_PRECISE_R_HAND, FIRE) / 100) * THERMAL_PROTECTION_HAND_RIGHT * 4, BURN, BODY_ZONE_PRECISE_R_HAND)
-
-	target.apply_damage((1 - target.getarmor(BODY_ZONE_L_LEG, FIRE) / 100) * THERMAL_PROTECTION_LEG_LEFT * 4, BURN, BODY_ZONE_L_LEG)
-	target.apply_damage((1 - target.getarmor(BODY_ZONE_PRECISE_L_FOOT, FIRE) / 100) * THERMAL_PROTECTION_FOOT_LEFT * 4, BURN, BODY_ZONE_PRECISE_L_FOOT)
-	target.apply_damage((1 - target.getarmor(BODY_ZONE_R_LEG, FIRE) / 100) * THERMAL_PROTECTION_LEG_RIGHT * 4, BURN, BODY_ZONE_R_LEG)
-	target.apply_damage((1 - target.getarmor(BODY_ZONE_PRECISE_R_FOOT, FIRE) / 100) * THERMAL_PROTECTION_FOOT_RIGHT * 4, BURN, BODY_ZONE_PRECISE_R_FOOT)
+/datum/weather/particle/ash_storm/weather_act_mob(mob/living/victim)
+	victim.adjustFireLoss(4)
+	return ..()
 
 //Emberfalls are the result of an ash storm passing by close to the playable area of lavaland. They have a 10% chance to trigger in place of an ash storm.
 /datum/weather/particle/ash_storm/emberfall
@@ -132,6 +95,8 @@
 	particle_type = /particles/weather/ash_storm/emberfall
 	emissive_type = /particles/weather/ash_storm/embers/emberfall
 	aesthetic = TRUE
+
+	weather_flags = parent_type::weather_flags & ~(WEATHER_MOBS|WEATHER_THUNDER)
 
 	probability = 10
 

@@ -26,80 +26,49 @@
 	)
 
 	probability = 50
-	lightning_chance = 5
 	barometer_predictable = TRUE
 
 	min_severity = 5
 	optimal_severity = 85
 	severity_variation = 2
 
+	weather_flags = (WEATHER_TURFS | WEATHER_MOBS | WEATHER_THUNDER | WEATHER_BAROMETER)
+	whitelist_weather_reagents = list(/datum/reagent/water)
+
 	var/list/weak_sounds = list()
 	var/list/strong_sounds = list()
-	var/wetness_counter = 0
-	var/soak_interval = 10
 
-/datum/weather/particle/rain/proc/update_eligible_areas()
-	var/list/eligible_areas = list()
-	for(var/z in impacted_z_levels)
-		eligible_areas += SSmapping.areas_in_z["[z]"]
-
-	for(var/i in 1 to length(eligible_areas))
-		var/area/place = eligible_areas[i]
-		if(is_area_shuttle(place))
-			continue
-		if(place.outdoors)
-			weak_sounds[place] = /datum/looping_sound/weak_outside_rain
-			strong_sounds[place] = /datum/looping_sound/active_outside_rain
-		else
-			weak_sounds[place] = /datum/looping_sound/weak_inside_rain
-			strong_sounds[place] = /datum/looping_sound/active_inside_rain
-
-/datum/weather/particle/rain/proc/update_audio(next_stage)
-	switch(next_stage)
-		if(STARTUP_STAGE)
-			GLOB.rain_sounds += weak_sounds
-
-		if(MAIN_STAGE)
-			GLOB.rain_sounds -= weak_sounds
-			GLOB.rain_sounds += strong_sounds
-
-		if(WIND_DOWN_STAGE)
-			GLOB.rain_sounds -= strong_sounds
-			GLOB.rain_sounds += weak_sounds
-
-		if(END_STAGE)
-			GLOB.rain_sounds -= weak_sounds
+/// Returns the global sound playlist reference for this weather type.
+/datum/weather/particle/rain/get_playlist_ref()
+	return GLOB.rain_sounds
 
 /datum/weather/particle/rain/telegraph()
-	if(stage == STARTUP_STAGE)
-		return TRUE
-	update_eligible_areas()
-	update_audio(STARTUP_STAGE)
-	. = ..()
-	if(!.)
-		update_audio(END_STAGE)
-		SEND_GLOBAL_SIGNAL(COMSIG_WEATHER_END(type), src)
+	for(var/area/impacted_area as anything in impacted_areas)
+		if(impacted_area.outdoors)
+			weak_sounds[impacted_area] = /datum/looping_sound/weak_outside_rain
+			strong_sounds[impacted_area] = /datum/looping_sound/active_outside_rain
+		else
+			weak_sounds[impacted_area] = /datum/looping_sound/weak_inside_rain
+			strong_sounds[impacted_area] = /datum/looping_sound/active_inside_rain
+
+	// We modify this list instead of setting it to weak/strong sounds in order to preserve things that hold a reference to it.
+	GLOB.rain_sounds += weak_sounds
+	return ..()
 
 /datum/weather/particle/rain/start()
-	update_audio(MAIN_STAGE)
-	. = ..()
+	GLOB.rain_sounds -= weak_sounds
+	GLOB.rain_sounds += strong_sounds
+	return ..()
 
 /datum/weather/particle/rain/wind_down()
-	update_audio(WIND_DOWN_STAGE)
-	. = ..()
+	GLOB.rain_sounds -= strong_sounds
+	GLOB.rain_sounds += weak_sounds
+	return ..()
 
 /datum/weather/particle/rain/end()
-	update_audio(END_STAGE)
-	. = ..()
-
-/datum/weather/particle/rain/fire()
-	wetness_counter++
-
-/datum/weather/particle/rain/weather_act(mob/living/target)
-	if(!iscarbon(target) || (wetness_counter % soak_interval))
-		return
-	var/mob/living/carbon/carbon_target = target
-	carbon_target.water_act(15, T20C, src)
+	GLOB.rain_sounds -= weak_sounds
+	GLOB.rain_sounds -= strong_sounds
+	return ..()
 
 /datum/weather/particle/rain/drizzle
 	name = "drizzle"
@@ -112,17 +81,7 @@
 	max_severity = 25
 	cleaning = FALSE
 
-/datum/weather/particle/rain/drizzle/update_audio(next_stage)
-	switch(next_stage)
-		if(STARTUP_STAGE, WIND_DOWN_STAGE)
-			GLOB.rain_sounds += weak_sounds
-
-		if(MAIN_STAGE)
-			GLOB.rain_sounds -= strong_sounds
-			GLOB.rain_sounds += weak_sounds
-
-		if(END_STAGE)
-			GLOB.rain_sounds -= weak_sounds
+	weather_flags = parent_type::weather_flags & ~(WEATHER_THUNDER)
 
 /datum/weather/particle/rain/acid
 	particle_type = /particles/weather/rain/acid
@@ -133,22 +92,33 @@
 	end_message = span_boldannounceic_alt("Кислотный ливень стихает. Можно выходить...")
 	weather_color = COLOR_PALE_GREEN_GRAY
 	probability = 40
+
+	weather_flags = (WEATHER_TURFS | WEATHER_MOBS | WEATHER_THUNDER | WEATHER_BAROMETER)
+	whitelist_weather_reagents = list(
+		/datum/reagent/fluorine = 3,
+		/datum/reagent/acid = 2,
+	)
 	var/burn_per_second = 1
 	var/acid_reagent_dose = 0.2
+	var/static/list/acid_zones = list(BODY_ZONE_HEAD, BODY_ZONE_CHEST, BODY_ZONE_L_ARM, BODY_ZONE_R_ARM, BODY_ZONE_L_LEG, BODY_ZONE_R_LEG)
 
-/datum/weather/particle/rain/acid/weather_act(mob/living/target)
-	if(!ishuman(target))
+/datum/weather/particle/rain/acid/weather_act_mob(mob/living/victim)
+	if(!ishuman(victim))
 		return
 
-	var/mob/living/carbon/human/human_target = target
-	var/static/list/acid_zones = list(BODY_ZONE_HEAD, BODY_ZONE_CHEST, BODY_ZONE_L_ARM, BODY_ZONE_R_ARM, BODY_ZONE_L_LEG, BODY_ZONE_R_LEG)
-	for(var/zone in acid_zones)
-		human_target.apply_damage(((100 - min(human_target.getarmor(zone, ACID), 100)) / 50) * (burn_per_second / length(acid_zones)), BURN, zone)
+	var/mob/living/carbon/human/human_target = victim
+	var/acid_multiplier = ((100 - min(human_target.getarmor(BODY_ZONE_CHEST, ACID), 100)) / 100) * 6
 
-	if(human_target.reagents)
-		var/acid_multiplier = ((100 - min(human_target.getarmor(BODY_ZONE_CHEST, ACID), 100)) / 100) * 6
-		if(acid_multiplier > 0)
-			human_target.reagents.add_reagent(/datum/reagent/fluorine, acid_reagent_dose * acid_multiplier)
+	for(var/zone in acid_zones)
+		var/armor = human_target.getarmor(zone, ACID)
+		var/damage = ((100 - min(armor, 100)) / 50) * (burn_per_second / length(acid_zones))
+		if(damage > 0)
+			human_target.apply_damage(damage, BURN, zone)
+
+	if(human_target.reagents && acid_multiplier > 0)
+		human_target.reagents.add_reagent(/datum/reagent/fluorine, acid_reagent_dose * acid_multiplier)
+
+	return ..()
 
 /particles/weather/rain
 	icon = 'icons/effects/particles/generic.dmi'

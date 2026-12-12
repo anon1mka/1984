@@ -47,7 +47,7 @@
 		new_sound = SSstation.announcer.get_rand_report_sound()
 	)
 
-/datum/weather/blob_storm/can_weather_act(mob/living/mob_to_check)
+/datum/weather/blob_storm/can_weather_act_mob(mob/living/mob_to_check)
 	if(prob(50))
 		return FALSE
 	if(QDELETED(mob_to_check) || mob_to_check.stat == DEAD)
@@ -61,7 +61,7 @@
 		return FALSE
 	return ..()
 
-/datum/weather/blob_storm/weather_act(mob/living/target)
+/datum/weather/blob_storm/weather_act_mob(mob/living/target)
 	var/datum_type = target.mind.get_blob_infected_type()
 	var/datum/antagonist/blob_infected/blob_datum = new datum_type()
 	blob_datum.add_to_mode = FALSE
@@ -96,9 +96,8 @@
 	for(var/M in GLOB.player_list)
 		var/turf/mob_turf = get_turf(M)
 		if(mob_turf && (mob_turf.z in impacted_z_levels))
-			if(weather_message && can_weather_act(M))
+			if(weather_message && can_weather_act_mob(M))
 				to_chat(M, weather_message)
 			if(weather_sound)
 				SEND_SOUND(M, sound(weather_sound))
 	addtimer(CALLBACK(src, PROC_REF(wind_down)), weather_duration)
-

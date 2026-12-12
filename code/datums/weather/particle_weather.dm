@@ -38,7 +38,7 @@
 	/// Current wind direction sign (-1 or 1), picked once per storm.
 	var/wind_sign = 0
 
-/datum/weather/particle/New(z_levels)
+/datum/weather/particle/New(list/z_levels, list/weather_data)
 	. = ..()
 	if(isnull(particle_type) && isnull(emissive_type))
 		CRASH("[src] ([type]) attempted to initialize without normal or emissive particle types!")
@@ -64,7 +64,7 @@
 		if(!length(object_list))
 			continue
 
-		weather_objects[z_level] = object_list
+		weather_objects[z_level] += object_list
 		SSweather.add_weather_objects(object_list, z_level)
 
 /datum/weather/particle/Destroy()
@@ -72,16 +72,16 @@
 	weather_objects = null
 	return ..()
 
-/datum/weather/particle/telegraph()
+/datum/weather/particle/telegraph(list/weather_data)
 	. = ..()
 	if(!.)
-		// run_weather() does not qdel a datum whose telegraph failed; holders must not leak.
-		clear_weather_objects()
 		return
 	animate_severity(0)
 
 /datum/weather/particle/end()
 	. = ..()
+	if(!.)
+		return
 	animate_severity(0)
 	clear_weather_objects()
 
@@ -153,6 +153,11 @@
 
 	if(stage == END_STAGE)
 		return
+
+	// Change alpha of overlays on the particle weather plane
+	for(var/mutable_appearance/overlay as anything in .)
+		if (PLANE_TO_TRUE(overlay.plane) == PARTICLE_WEATHER_PLANE)
+			overlay.alpha = particle_weather_alpha
 
 	var/weather_state = ""
 	switch(stage)

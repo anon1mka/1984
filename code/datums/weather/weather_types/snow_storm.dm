@@ -50,7 +50,6 @@
 
 	var/snow_per_tick = 60
 
-
 /datum/weather/snow_storm/proc/update_eligible_areas()
 	var/list/eligible_areas = list()
 	for(var/z in impacted_z_levels)
@@ -58,7 +57,12 @@
 
 /datum/weather/snow_storm/telegraph()
 	. = ..()
-	affected_turfs_list = generate_turf_list()
+	affected_turfs_list = list()
+	for(var/area/A in impacted_areas)
+		for(var/turf/T in A)
+			if(!(T.z in impacted_z_levels))
+				continue
+			affected_turfs_list += T
 	if(.)
 		update_eligible_areas()
 
@@ -100,8 +104,7 @@
 
 			xmas_tree.spawn_gifts()
 
-
-/datum/weather/snow_storm/can_weather_act(mob/living/mob_to_check)
+/datum/weather/snow_storm/can_weather_act_mob(mob/living/mob_to_check)
 	. = ..()
 
 	if(!.)
@@ -114,7 +117,7 @@
 
 	return TRUE
 
-/datum/weather/snow_storm/weather_act(mob/living/target)
+/datum/weather/snow_storm/weather_act_mob(mob/living/target)
 	var/temp_drop = -rand(20, 50)
 	var/simulatuon_temp = T0C + temp_drop
 

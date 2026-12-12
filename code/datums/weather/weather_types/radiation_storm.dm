@@ -54,12 +54,12 @@
 
 	SSmapping.make_maint_all_access()
 
-/datum/weather/rad_storm/can_weather_act(mob/living/mob_to_check)
+/datum/weather/rad_storm/can_weather_act_mob(mob/living/mob_to_check)
 	if(!prob(40))
 		return FALSE
 	return ..()
 
-/datum/weather/rad_storm/weather_act(mob/living/living)
+/datum/weather/rad_storm/weather_act_mob(mob/living/living)
 	if(!prob(mutate_chance))
 		return
 

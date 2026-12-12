@@ -423,3 +423,12 @@
 		return list("[taste_description]" = 1)
 	return list("[LOWER_TEXT(name)]" = 1)
 	*/
+
+/proc/get_random_reagent_id(list/blacklist = list())
+	var/list/available = list()
+	for(var/reagent_path in GLOB.chemical_reagents_list)
+		if(!(reagent_path in blacklist))
+			available += reagent_path
+	if(length(available))
+		return pick(available)
+	return null

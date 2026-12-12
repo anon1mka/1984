@@ -1,6 +1,6 @@
 /datum/weather/solar_flare
 	name = "solar flare"
-	desc = "An intense blast of light and heat from the sun, affecting all space around the station."
+	desc = "Мощный выброс света и тепла от Солнца, затрагивающий всё пространство вокруг станции."
 
 	telegraph_message = null // handled via event announcement
 
@@ -17,23 +17,12 @@
 	protected_areas = list()
 	immunity_type = TRAIT_SOLARFLARE_IMMUNE
 
-/datum/weather/solar_flare/generate_area_list()
-	..()
-	var/list/bonus_areas = get_areas(/area/station/solars)
-	// no, solars in space are NOT a subtype of /area/space.
-	// no, we don't want to re-path every reference to all the subtypes of /area/station/solars across every map file.
-	// no, we don't want to change /datum/weather/var/area_type into a list as that requires changing every item that touches weather
-	for(var/V in bonus_areas)
-		var/area/A = V
-		if(A.z in impacted_z_levels)
-			impacted_areas |= A
-
 /datum/weather/solar_flare/start()
 	..()
 	// Solars produce 40x as much power. 240KW becomes 9.6MW. Enough to cause APCs to arc all over the station if >=2 solars are hotwired.
 	SSsun.solar_gen_rate = initial(SSsun.solar_gen_rate) * 40
 
-/datum/weather/solar_flare/weather_act(mob/living/target)
+/datum/weather/solar_flare/weather_act_mob(mob/living/target)
 	target.adjustFireLoss(1)
 	if(prob(10))
 		to_chat(target, span_warning("Солнечная вспышка сжигает вас! Ищите укрытие!"))

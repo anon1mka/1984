@@ -39,7 +39,12 @@
 	. = ..()
 	SSshuttle.emergency.request(null, coefficient = 0.3)
 	transform_mobs()
-	affected_turfs_list = generate_turf_list()
+	affected_turfs_list = list()
+	for(var/area/A in impacted_areas)
+		for(var/turf/T in A)
+			if(!(T.z in impacted_z_levels))
+				continue
+			affected_turfs_list += T
 
 /datum/weather/hell/proc/transform_mobs()
 	var/list/devils
@@ -121,11 +126,11 @@
 		if(!is_station_level(z) && !is_admin_level(z) && !is_reserved_level(z))
 			continue
 		SEND_SOUND(player, sound(
-				music,
-				channel = CHANNEL_BOSS_MUSIC,
-				volume = player?.client?.prefs?.get_channel_volume(CHANNEL_BOSS_MUSIC) || 50,
-				repeat = TRUE
-			))
+			music,
+			channel = CHANNEL_BOSS_MUSIC,
+			volume = player?.client?.prefs?.get_channel_volume(CHANNEL_BOSS_MUSIC) || 50,
+			repeat = TRUE
+		))
 
 /datum/weather/hell/fire()
 	switch(pickweight(possible_modes))
